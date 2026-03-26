@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataBattle — Storm End Predictor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3a;
+      --accent: #4f8ef7;
+      --accent2: #7c5cbf;
+      --green: #3ecf6e;
+      --orange: #f7974f;
+      --red: #f75f4f;
+      --text: #e2e4ed;
+      --muted: #6b7280;
+      --radius: 8px;
+    }
+
+    html { min-height: 100%; background: var(--bg); }
+    body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; font-size: 14px; line-height: 1.6; }
+
+    header { padding: 20px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 18px; font-weight: 600; }
+    header span { color: var(--muted); font-size: 13px; }
+    .badge { background: var(--accent); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+
+    .tabs { display: flex; gap: 2px; padding: 16px 32px 0; border-bottom: 1px solid var(--border); }
+    .tab { padding: 8px 20px; cursor: pointer; border-radius: var(--radius) var(--radius) 0 0; color: var(--muted); border: 1px solid transparent; border-bottom: none; font-size: 13px; font-weight: 500; transition: all .15s; }
+    .tab.active { background: var(--surface); color: var(--text); border-color: var(--border); }
+    .tab:hover:not(.active) { color: var(--text); }
+
+    .pane { display: none; padding: 28px 32px; max-width: 1000px; }
+    .pane.active { display: block; }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+    .card h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 14px; }
+
+    /* Forms */
+    .form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .field input, .field select { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 7px 10px; font-size: 13px; width: 120px; }
+    .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+    .field.wide input { width: 180px; }
+    .field select { width: 140px; }
+
+    /* Buttons */
+    .btn { padding: 8px 18px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 500; transition: opacity .15s; }
+    .btn:hover { opacity: .85; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-danger  { background: #3a1a1a; color: var(--red); border: 1px solid var(--red); }
+    .btn-muted   { background: var(--border); color: var(--text); }
+
+    /* Model selector */
+    .model-select { display: flex; gap: 8px; flex-wrap: wrap; }
+    .model-btn { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); cursor: pointer; font-size: 13px; transition: all .15s; }
+    .model-btn.selected { border-color: var(--accent); color: var(--accent); background: rgba(79,142,247,.1); }
+
+    /* Metrics */
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .metric-box { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+    .metric-box .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .metric-box .value { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .metric-box .value.good { color: var(--green); }
+    .metric-box .value.mid  { color: var(--orange); }
+    .metric-box .value.bad  { color: var(--red); }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 10px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; border-bottom: 1px solid var(--border); }
+    td { padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,.04); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    /* Probability bar */
+    .prob-bar-wrap { background: var(--border); border-radius: 20px; height: 6px; width: 100%; min-width: 80px; }
+    .prob-bar { height: 6px; border-radius: 20px; transition: width .3s; }
+
+    /* Big probability display */
+    .prob-display { text-align: center; padding: 24px; }
+    .prob-circle { width: 140px; height: 140px; border-radius: 50%; margin: 0 auto 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 4px solid var(--border); transition: border-color .4s; }
+    .prob-circle .pct { font-size: 34px; font-weight: 700; }
+    .prob-circle .lbl { font-size: 11px; color: var(--muted); }
+    .prob-verdict { font-size: 13px; font-weight: 600; margin-top: 6px; }
+
+    /* File drop zone */
+    .drop-zone { border: 2px dashed var(--border); border-radius: var(--radius); padding: 28px; text-align: center; cursor: pointer; transition: border-color .2s; }
+    .drop-zone:hover, .drop-zone.drag { border-color: var(--accent); }
+    .drop-zone input[type=file] { display: none; }
+    .drop-zone .icon { font-size: 28px; margin-bottom: 8px; }
+    .drop-zone .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+    /* Alert / info */
+    .alert { padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 12px; }
+    .alert-error { background: #2a1010; border: 1px solid var(--red); color: var(--red); }
+    .alert-info  { background: #101828; border: 1px solid var(--accent); color: var(--accent); }
+
+    /* Loading spinner */
+    .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .hidden { display: none !important; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Storm End Predictor</h1>
+  <span>Prediction de fin d'orage aeroport</span>
+  <span class="badge">DataBattle</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('dataset')">Dataset</div>
+  <div class="tab" onclick="switchTab('manual')">Manuel</div>
+</div>
+
+<!-- ═══════════════════════════ DATASET TAB ═══════════════════════════════ -->
+<div class="pane active" id="pane-dataset">
+
+  <div class="card">
+    <h2>Modele</h2>
+    <div class="model-select" id="ds-model-select">
+      <button class="model-btn selected" data-model="lstm">LSTM</button>
+      <button class="model-btn" data-model="gbr">GBR + KMeans</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Fichier CSV</h2>
+    <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="icon">📂</div>
+      <div id="drop-label">Cliquer ou deposer un fichier CSV</div>
+      <div class="hint">Meme schema que data.csv — airport_alert_id requis</div>
+      <input type="file" id="file-input" accept=".csv" onchange="onFileSelect(this)" />
+    </div>
+  </div>
+
+  <div id="ds-error" class="alert alert-error hidden"></div>
+
+  <button class="btn btn-primary" id="ds-submit" onclick="evalDataset()" style="margin-bottom:20px">
+    Evaluer
+  </button>
+
+  <!-- Results -->
+  <div id="ds-results" class="hidden">
+    <div class="card">
+      <h2>Resultats globaux — <span id="res-model"></span></h2>
+      <div style="color:var(--muted); font-size:12px; margin-bottom:14px" id="res-meta"></div>
+      <div class="metrics-grid" id="res-metrics"></div>
+    </div>
+
+    <div class="card">
+      <h2>Par aeroport</h2>
+      <table>
+        <thead><tr>
+          <th>Aeroport</th><th>Alertes</th><th>Frappes</th>
+          <th>AUC-ROC</th><th>F1</th><th>Recall</th><th>MAE (min)</th>
+        </tr></thead>
+        <tbody id="res-airport-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ MANUAL TAB ════════════════════════════════ -->
+<div class="pane" id="pane-manual">
+
+  <div style="display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap">
+
+    <!-- Left: form -->
+    <div style="flex:1; min-width:320px">
+      <div class="card">
+        <h2>Session</h2>
+        <div class="form-row" style="margin-bottom:12px">
+          <div class="field">
+            <label>Aeroport</label>
+            <select id="m-airport">
+              <option>Ajaccio</option><option>Biarritz</option>
+              <option>Pise</option><option>Bastia</option><option>Nantes</option>
+            </select>
+          </div>
+          <div class="model-select" id="m-model-select" style="align-self:flex-end">
+            <button class="model-btn selected" data-model="lstm">LSTM</button>
+            <button class="model-btn" data-model="gbr">GBR + KMeans</button>
+          </div>
+        </div>
+        <button class="btn btn-danger" onclick="resetSession()">Reinitialiser session</button>
+      </div>
+
+      <div class="card">
+        <h2>Nouvel eclair</h2>
+        <div class="form-row">
+          <div class="field"><label>Amplitude (kA)</label><input type="number" id="m-amplitude" value="-30" step="1"></div>
+          <div class="field"><label>Dist (km)</label><input type="number" id="m-dist" value="10" step="0.1"></div>
+          <div class="field"><label>Azimuth (deg)</label><input type="number" id="m-azimuth" value="90" step="1"></div>
+        </div>
+        <div class="form-row" style="margin-top:10px">
+          <div class="field"><label>Lat</label><input type="number" id="m-lat" value="43.0" step="0.001"></div>
+          <div class="field"><label>Lon</label><input type="number" id="m-lon" value="6.0" step="0.001"></div>
+          <div class="field"><label>Maxis (km)</label><input type="number" id="m-maxis" value="0.5" step="0.01"></div>
+        </div>
+        <div class="form-row" style="margin-top:10px; align-items:center">
+          <div class="field"><label>Heure (HH:MM:SS)</label><input type="time" id="m-date" step="1" style="width:130px"></div>
+          <div class="field" style="flex-direction:row; align-items:center; gap:6px; margin-top:16px">
+            <input type="checkbox" id="m-icloud" style="width:auto">
+            <label for="m-icloud" style="color:var(--text)">Intra-cloud</label>
+          </div>
+        </div>
+        <div id="m-error" class="alert alert-error hidden" style="margin-top:10px"></div>
+        <button class="btn btn-primary" onclick="addStrike()" style="margin-top:14px">Ajouter eclair</button>
+      </div>
+    </div>
+
+    <!-- Right: probability display -->
+    <div style="width:200px">
+      <div class="card">
+        <h2>Derniere frappe</h2>
+        <div class="prob-display">
+          <div class="prob-circle" id="prob-circle">
+            <div class="pct" id="prob-pct">—</div>
+            <div class="lbl">P(fin)</div>
+          </div>
+          <div class="prob-verdict" id="prob-verdict" style="color:var(--muted)">Aucun eclair</div>
+          <div style="margin-top:8px; color:var(--muted); font-size:12px" id="prob-count"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History table -->
+  <div class="card" id="m-history-card" style="display:none">
+    <h2>Historique de la session</h2>
+    <table>
+      <thead><tr>
+        <th>#</th><th>Date</th><th>Amplitude</th><th>Dist</th><th>Azimuth</th>
+        <th>P(fin d'orage)</th>
+      </tr></thead>
+      <tbody id="m-history-body"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+  // Base URL : file:// (preview panel) → absolue, http:// → relative
+  const API = window.location.protocol === 'file:' ? 'http://localhost:5000' : '';
+
+  // ── Tab switching ───────────────────────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach((t, i) => {
+      t.classList.toggle('active', ['dataset','manual'][i] === name);
+    });
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    document.getElementById('pane-' + name).classList.add('active');
+  }
+
+  // ── Model selectors ─────────────────────────────────────────────────────────
+  function setupModelSelect(containerId) {
+    const container = document.getElementById(containerId);
+    container.querySelectorAll('.model-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        container.querySelectorAll('.model-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+      });
+    });
+  }
+  function getSelectedModel(containerId) {
+    return document.querySelector(`#${containerId} .model-btn.selected`)?.dataset.model || 'lstm';
+  }
+  setupModelSelect('ds-model-select');
+  setupModelSelect('m-model-select');
+
+  // ── Drag & Drop ─────────────────────────────────────────────────────────────
+  let selectedFile = null;
+  const dropZone = document.getElementById('drop-zone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (f) { selectedFile = f; document.getElementById('drop-label').textContent = f.name; }
+  });
+  function onFileSelect(input) {
+    if (input.files[0]) {
+      selectedFile = input.files[0];
+      document.getElementById('drop-label').textContent = input.files[0].name;
+    }
+  }
+
+  // ── Dataset evaluation ──────────────────────────────────────────────────────
+  async function evalDataset() {
+    const btn = document.getElementById('ds-submit');
+    const errEl = document.getElementById('ds-error');
+    errEl.classList.add('hidden');
+
+    if (!selectedFile) { showError(errEl, 'Veuillez selectionner un fichier CSV.'); return; }
+
+    btn.innerHTML = '<span class="spinner"></span>Evaluation en cours...';
+    btn.disabled = true;
+
+    const form = new FormData();
+    form.append('file', selectedFile);
+    form.append('model', getSelectedModel('ds-model-select'));
+
+    try {
+      const res = await fetch(API + '/api/eval-dataset', { method: 'POST', body: form });
+      const data = await res.json();
+      if (data.error) { showError(errEl, data.error); return; }
+      renderDatasetResults(data);
+    } catch(e) {
+      showError(errEl, e.toString());
+    } finally {
+      btn.innerHTML = 'Evaluer';
+      btn.disabled = false;
+    }
+  }
+
+  function renderDatasetResults(data) {
+    document.getElementById('ds-results').classList.remove('hidden');
+    document.getElementById('res-model').textContent = data.model;
+    document.getElementById('res-meta').textContent =
+      `${data.n_alerts} alertes · ${data.n_strikes} frappes · ${data.period}`;
+
+    const m = data.metrics;
+    const metricsHtml = [
+      { label: 'AUC-ROC',  value: m.auc_roc,  fmt: v => v.toFixed(3) },
+      { label: 'F1',       value: m.f1,        fmt: v => v.toFixed(3) },
+      { label: 'Precision',value: m.precision, fmt: v => v.toFixed(3) },
+      { label: 'Recall',   value: m.recall,    fmt: v => v.toFixed(3) },
+      { label: 'MAE (min)',value: m.mae_time_remaining_min, fmt: v => v.toFixed(1) + ' min' },
+      { label: 'Seuil',    value: m.threshold, fmt: v => v.toFixed(2) },
+    ].map(x => `<div class="metric-box">
+      <div class="label">${x.label}</div>
+      <div class="value">${x.fmt(x.value)}</div>
+    </div>`).join('');
+    document.getElementById('res-metrics').innerHTML = metricsHtml;
+
+    const rows = data.per_airport.map(r => `<tr>
+      <td><strong>${r.airport}</strong></td>
+      <td>${r.n_alerts}</td><td>${r.n_strikes}</td>
+      <td>${r.auc_roc}</td><td>${r.f1}</td><td>${r.recall}</td>
+      <td>${r.mae_min} min</td>
+    </tr>`).join('');
+    document.getElementById('res-airport-body').innerHTML = rows;
+  }
+
+  // ── Manual mode ─────────────────────────────────────────────────────────────
+  async function resetSession() {
+    const airport = document.getElementById('m-airport').value;
+    await fetch(API + '/api/manual/reset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ airport }),
+    });
+    document.getElementById('m-history-card').style.display = 'none';
+    document.getElementById('m-history-body').innerHTML = '';
+    document.getElementById('prob-pct').textContent = '—';
+    document.getElementById('prob-verdict').textContent = 'Aucun eclair';
+    document.getElementById('prob-verdict').style.color = 'var(--muted)';
+    document.getElementById('prob-count').textContent = '';
+    document.getElementById('prob-circle').style.borderColor = 'var(--border)';
+  }
+
+  async function addStrike() {
+    const errEl = document.getElementById('m-error');
+    errEl.classList.add('hidden');
+
+    const dateVal = document.getElementById('m-date').value;
+    const payload = {
+      model:     getSelectedModel('m-model-select'),
+      amplitude: document.getElementById('m-amplitude').value,
+      maxis:     document.getElementById('m-maxis').value,
+      dist:      document.getElementById('m-dist').value,
+      azimuth:   document.getElementById('m-azimuth').value,
+      lat:       document.getElementById('m-lat').value,
+      lon:       document.getElementById('m-lon').value,
+      icloud:    document.getElementById('m-icloud').checked,
+      date:      dateVal ? '2000-01-01T' + dateVal + 'Z' : null,
+    };
+
+    try {
+      const res = await fetch(API + '/api/manual/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.error) { showError(errEl, data.error.split('\n').slice(-2).join(' ')); return; }
+      renderManualResults(data);
+    } catch(e) {
+      showError(errEl, e.toString());
+    }
+  }
+
+  function renderManualResults(data) {
+    const p = data.latest_proba;
+    const pct = Math.round(p * 100);
+
+    document.getElementById('prob-pct').textContent = pct + '%';
+    document.getElementById('prob-count').textContent = data.n_strikes + ' frappe(s)';
+
+    let color, verdict;
+    if (p >= 0.7)      { color = 'var(--green)';  verdict = 'Fin probable'; }
+    else if (p >= 0.4) { color = 'var(--orange)'; verdict = 'Incertain'; }
+    else               { color = 'var(--red)';     verdict = 'Orage actif'; }
+
+    document.getElementById('prob-circle').style.borderColor = color;
+    document.getElementById('prob-pct').style.color = color;
+    document.getElementById('prob-verdict').textContent = verdict;
+    document.getElementById('prob-verdict').style.color = color;
+
+    // History
+    const card = document.getElementById('m-history-card');
+    card.style.display = 'block';
+    const rows = data.history.map(h => {
+      const pct2 = Math.round(h.proba * 100);
+      const barColor = h.proba >= 0.7 ? '#3ecf6e' : h.proba >= 0.4 ? '#f7974f' : '#4f8ef7';
+      return `<tr>
+        <td>${h.index}</td>
+        <td style="color:var(--muted); font-size:12px">${formatDate(h.date)}</td>
+        <td>${h.amplitude} kA</td>
+        <td>${h.dist} km</td>
+        <td>${h.azimuth}°</td>
+        <td>
+          <div style="display:flex; align-items:center; gap:8px">
+            <div class="prob-bar-wrap"><div class="prob-bar" style="width:${pct2}%; background:${barColor}"></div></div>
+            <span style="min-width:36px; color:${barColor}; font-weight:600">${pct2}%</span>
+          </div>
+        </td>
+      </tr>`;
+    }).reverse().join('');
+    document.getElementById('m-history-body').innerHTML = rows;
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────────────────────
+  function showError(el, msg) { el.textContent = msg; el.classList.remove('hidden'); }
+
+  function scoreColor(v, lo, hi) {
+    if (v >= hi) return 'good'; if (v >= lo) return 'mid'; return 'bad';
+  }
+  function maeColor(v) {
+    if (v <= 15) return 'good'; if (v <= 30) return 'mid'; return 'bad';
+  }
+
+  function formatDate(iso) {
+    try { return new Date(iso).toLocaleString('fr-FR', { timeZone: 'UTC', hour:'2-digit', minute:'2-digit', second:'2-digit' }); }
+    catch { return iso; }
+  }
+</script>
+</body>
+</html>
